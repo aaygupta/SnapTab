@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SnapTab — Minimal macOS Window Switcher</title>
+  <meta name="description" content="A minimal, fast, native macOS window switcher built in Swift and AppKit. Zero screenshots, zero thumbnails, near-zero idle CPU." />
+  <link rel="icon" type="image/png" href="icon.png" />
+  <style>
+    :root {
+      --bg: #0b0d12;
+      --surface: rgba(255, 255, 255, 0.05);
+      --surface-border: rgba(255, 255, 255, 0.1);
+      --text: #f3f5f8;
+      --muted: #9aa4b2;
+      --accent: #0a84ff;
+      --accent-hover: #2c96ff;
+      --hud-bg: rgba(28, 31, 38, 0.88);
+      --code-bg: rgba(255, 255, 255, 0.06);
+    }
+
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f6f8fb;
+        --surface: rgba(255, 255, 255, 0.85);
+        --surface-border: rgba(15, 23, 42, 0.1);
+        --text: #0f172a;
+        --muted: #475569;
+        --accent: #007aff;
+        --accent-hover: #0066d6;
+        --hud-bg: rgba(255, 255, 255, 0.9);
+        --code-bg: rgba(15, 23, 42, 0.05);
+      }
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 56px 24px 64px;
+    }
+
+    /* Hero */
+    .hero {
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .app-icon {
+      width: 88px;
+      height: 88px;
+      border-radius: 22px;
+      box-shadow: 0 18px 40px rgba(10, 132, 255, 0.25);
+      margin-bottom: 20px;
+    }
+
+    h1 {
+      font-size: clamp(2.2rem, 5vw, 3rem);
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      margin-bottom: 10px;
+    }
+
+    .tagline {
+      font-size: 1.125rem;
+      color: var(--muted);
+      max-width: 520px;
+      margin-bottom: 28px;
+    }
+
+    .cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      justify-content: center;
+      margin-bottom: 12px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 11px 20px;
+      border-radius: 10px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      text-decoration: none;
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+
+    .btn:active { transform: scale(0.98); }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+      box-shadow: 0 8px 24px rgba(10, 132, 255, 0.3);
+    }
+
+    .btn-primary:hover { background: var(--accent-hover); }
+
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--surface-border);
+    }
+
+    .btn-secondary:hover { background: var(--code-bg); }
+
+    .meta {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-bottom: 40px;
+    }
+
+    /* HUD Mockup */
+    .hud {
+      width: 100%;
+      max-width: 540px;
+      margin: 0 auto 48px;
+      background: var(--hud-bg);
+      border: 1px solid var(--surface-border);
+      border-radius: 16px;
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.32);
+      overflow: hidden;
+      text-align: left;
+    }
+
+    .hud-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--surface-border);
+      font-size: 0.78rem;
+    }
+
+    .hud-title { font-weight: 600; }
+    .hud-count { color: var(--muted); font-variant-numeric: tabular-nums; }
+
+    .hud-list { padding: 8px 10px; display: flex; flex-direction: column; gap: 3px; }
+
+    .hud-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: 9px;
+      font-size: 0.88rem;
+    }
+
+    .hud-row.selected {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .keycap {
+      width: 20px;
+      height: 20px;
+      border-radius: 5px;
+      background: var(--code-bg);
+      color: var(--muted);
+      font-size: 0.72rem;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .hud-row.selected .keycap {
+      background: rgba(255, 255, 255, 0.22);
+      color: #fff;
+    }
+
+    .hud-app { font-weight: 600; }
+    .hud-win { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .hud-row.selected .hud-win { color: rgba(255, 255, 255, 0.85); }
+
+    /* Features */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 14px;
+      margin-bottom: 44px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--surface-border);
+      border-radius: 14px;
+      padding: 18px 20px;
+    }
+
+    .card h3 {
+      font-size: 0.96rem;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+
+    .card p {
+      font-size: 0.87rem;
+      color: var(--muted);
+    }
+
+    /* Install */
+    .install-box {
+      background: var(--surface);
+      border: 1px solid var(--surface-border);
+      border-radius: 14px;
+      padding: 20px;
+      margin-bottom: 48px;
+    }
+
+    .install-box h2 {
+      font-size: 0.95rem;
+      font-weight: 600;
+      margin-bottom: 10px;
+    }
+
+    pre {
+      background: var(--code-bg);
+      border-radius: 9px;
+      padding: 12px 14px;
+      overflow-x: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, monospace;
+      font-size: 0.84rem;
+      line-height: 1.6;
+    }
+
+    footer {
+      text-align: center;
+      font-size: 0.82rem;
+      color: var(--muted);
+      border-top: 1px solid var(--surface-border);
+      padding-top: 24px;
+    }
+
+    footer a {
+      color: var(--muted);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <section class="hero">
+      <img src="icon.png" alt="SnapTab icon" class="app-icon" />
+      <h1>SnapTab</h1>
+      <p class="tagline">
+        A minimal, fast, native macOS window switcher built in Swift and AppKit.
+        No screenshots, no thumbnails, near-zero idle CPU.
+      </p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="https://github.com/aaygupta/SnapTab/releases/latest/download/SnapTab.dmg">
+          Download DMG
+        </a>
+        <a class="btn btn-secondary" href="https://github.com/aaygupta/SnapTab">
+          View on GitHub
+        </a>
+      </div>
+      <p class="meta">macOS 13.0+ &middot; Open Source (MIT)</p>
+
+      <div class="hud" aria-label="SnapTab switcher preview">
+        <div class="hud-header">
+          <span class="hud-title">SnapTab</span>
+          <span class="hud-count">3 windows</span>
+        </div>
+        <div class="hud-list">
+          <div class="hud-row">
+            <span class="keycap">1</span>
+            <span class="hud-app">Cursor</span>
+            <span class="hud-win">— SwitcherPanel.swift</span>
+          </div>
+          <div class="hud-row selected">
+            <span class="keycap">2</span>
+            <span class="hud-app">Safari</span>
+            <span class="hud-win">— SnapTab Releases</span>
+          </div>
+          <div class="hud-row">
+            <span class="keycap">3</span>
+            <span class="hud-app">Terminal</span>
+            <span class="hud-win">— zsh</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="grid">
+      <div class="card">
+        <h3>Configurable &#8984; Tab &amp; &#8997; Tab</h3>
+        <p>Switch between one window per app, active app windows, or all windows — each shortcut independently configurable.</p>
+      </div>
+      <div class="card">
+        <h3>Dynamic MRU Ordering</h3>
+        <p>Your current app is always #1 and your last switched app automatically becomes #2 across desktop and full-screen Spaces.</p>
+      </div>
+      <div class="card">
+        <h3>Instant Keyboard &amp; Mouse</h3>
+        <p>Cycle with Tab / &#8679;Tab, jump directly with 1–9, use arrow keys, or hover and click.</p>
+      </div>
+      <div class="card">
+        <h3>Stay Out of Your Way</h3>
+        <p>No Dock icon, optional Launch at Login, and you can hide the menu bar icon anytime and reopen Settings from Applications.</p>
+      </div>
+    </section>
+
+    <section class="install-box">
+      <h2>Install with Homebrew</h2>
+      <pre><code>brew tap aaygupta/snaptab https://github.com/aaygupta/SnapTab
+brew install --cask snaptab</code></pre>
+    </section>
+
+    <footer>
+      Started by Ankit Gupta &middot;
+      <a href="https://github.com/aaygupta/SnapTab/releases">Releases</a> &middot;
+      <a href="https://github.com/aaygupta/SnapTab/blob/main/LICENSE">MIT License</a>
+    </footer>
+  </main>
+</body>
+</html>
