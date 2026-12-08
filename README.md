@@ -33,9 +33,10 @@ SnapTab runs quietly in the background with near-zero idle CPU and low memory us
 ### Homebrew
 
 ```bash
-brew tap aaygupta/snaptab https://github.com/aaygupta/SnapTab
-brew install --cask snaptab
+brew install --cask aaygupta/snaptab/snaptab
 ```
+
+To upgrade later, run `brew upgrade --cask snaptab`. To remove SnapTab, run `brew uninstall --cask snaptab`.
 
 ### DMG
 
