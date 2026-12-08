@@ -1,16 +1,17 @@
 # SnapTab
 
-A minimal, text-only, native macOS window switcher built in Swift and AppKit.
+A minimal, fast, native macOS window switcher built in Swift and AppKit.
 
-SnapTab runs quietly in the menu bar with near-zero idle CPU and low memory usage — no screenshots, no thumbnails, no background polling.
+SnapTab runs quietly in the background with near-zero idle CPU and low memory usage — no screenshots, no thumbnails, no background polling.
 
 ## Features
 
-- **Zero-bloat text HUD**: Native translucent macOS panel showing app names, window titles, and `1`–`9` quick-jump numbers.
+- **Clean native HUD**: Translucent macOS panel showing app icons, app names, window titles, and `1`–`9` quick-jump numbers.
+- **Dynamic MRU ordering**: Always keeps the current app at `#1` and the last switched app at `#2`, across both desktop and full-screen Spaces.
 - **Configurable `⌘ Cmd + Tab` and `⌥ Option (Alt) + Tab`**:
   - **`⌘ Cmd + Tab`** (default: *One Window per App*) — switches between the main window of each open app.
   - **`⌥ Option (Alt) + Tab`** (default: *Active App Windows*) — switches strictly between open windows of the currently active app.
-  - Both shortcuts can be independently enabled/disabled and configured to *One Window per App*, *Active App Windows*, or *All Windows* from the `⇥` menu bar menu.
+  - Both shortcuts can be independently enabled/disabled and configured to *One Window per App*, *Active App Windows*, or *All Windows* from Settings or the menu bar menu.
 - **Fast navigation**:
   - `Tab` / `⇧ Shift + Tab` — cycle forward / backward
   - `↑` / `↓` — move selection
@@ -18,7 +19,8 @@ SnapTab runs quietly in the menu bar with near-zero idle CPU and low memory usag
   - `Return` or release modifier — switch to selected window
   - `Esc` — cancel
   - Mouse hover & click supported
-- **Background agent**: Runs in the menu bar (`LSUIElement`), no Dock icon, optional **Launch at Login** when packaged as `SnapTab.app`.
+- **Optional menu bar icon**: Hide the menu bar icon anytime from Settings or the menu bar menu. When hidden, open **SnapTab** from **Applications** or **Spotlight** to access Settings.
+- **Background agent**: Runs without a Dock icon (`LSUIElement`), with optional **Launch at Login** when installed in `/Applications`.
 
 ## Requirements
 
@@ -31,31 +33,22 @@ SnapTab runs quietly in the menu bar with near-zero idle CPU and low memory usag
 ### Homebrew
 
 ```bash
-brew tap <owner>/snaptab https://github.com/<owner>/SnapTab
+brew tap aaygupta/snaptab https://github.com/aaygupta/SnapTab
 brew install --cask snaptab
 ```
 
 ### DMG
 
-Download `SnapTab.dmg` from [Releases](https://github.com/<owner>/SnapTab/releases), open it, and drag **SnapTab** into **Applications**.
+Download `SnapTab.dmg` from [Releases](https://github.com/aaygupta/SnapTab/releases), open it, and drag **SnapTab** into **Applications**.
 
-## Build & Run
+## Build from Source
 
-### Run from source
+### Run
 
 ```bash
 swift build -c release
 .build/release/SnapTab
 ```
-
-### Build `SnapTab.app` bundle
-
-```bash
-./scripts/build-app.sh
-open dist/SnapTab.app
-```
-
-Move `dist/SnapTab.app` into `/Applications` to keep Accessibility permissions persistent across launches and enable **Launch at Login** from the `⇥` menu bar menu.
 
 ### Run tests
 
