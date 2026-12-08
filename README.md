@@ -56,6 +56,31 @@ swift build -c release
 swift run SnapTabTests
 ```
 
+## Contributing
+
+Contributions are welcome! Whether it's a bug fix, UX improvement, or new feature:
+
+1. **Fork & clone** the repository:
+   ```bash
+   git clone https://github.com/<your-username>/SnapTab.git
+   cd SnapTab
+   ```
+2. **Create a branch** for your change:
+   ```bash
+   git checkout -b feat/your-feature-name
+   ```
+3. **Explore the codebase**:
+   - `Sources/SnapTabCore/` — core switcher logic, hotkey monitoring, window enumeration/activation, preferences, HUD panel, and Settings UI.
+   - `Sources/SnapTabApp/` — app entry point.
+   - `Tests/SnapTabTests/` — unit tests for window cycling, filtering, MRU sorting, and preferences.
+4. **Build & test** locally:
+   ```bash
+   swift build
+   swift run SnapTabTests
+   ```
+   *(To test global shortcuts locally, grant Accessibility permission to your terminal or the built binary in System Settings → Privacy & Security → Accessibility.)*
+5. **Open a Pull Request** against `main` with a clear description of what changed and why. Please keep PRs focused and avoid adding third-party dependencies so SnapTab stays lightweight and native.
+
 ## License
 
 MIT — see [LICENSE](LICENSE).
