@@ -82,6 +82,12 @@ Contributions are welcome! Whether it's a bug fix, UX improvement, or new featur
    *(To test global shortcuts locally, grant Accessibility permission to your terminal or the built binary in System Settings → Privacy & Security → Accessibility.)*
 5. **Open a Pull Request** against `main` with a clear description of what changed and why. Please keep PRs focused and avoid adding third-party dependencies so SnapTab stays lightweight and native.
 
+## Support
+
+If you find SnapTab useful, consider supporting the project:
+
+<a href="https://buymeacoffee.com/aaygupta" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" height="44" /></a>
+
 ## License
 
 MIT — see [LICENSE](LICENSE).
