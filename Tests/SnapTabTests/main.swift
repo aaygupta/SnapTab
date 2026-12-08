@@ -40,6 +40,15 @@ precondition(activeSingleWindow.map(\.id) == [2], "activeAppWindows strictly ret
 let allWindows = WindowFilter.filter(windows, scope: .allWindows, activePID: 100)
 precondition(allWindows.map(\.id) == [1, 2, 3], "allWindows returns all windows")
 
+// Test dynamic MRU sorting: current app is #1, last switched app is #2
+let mruWindows = [
+    WindowRecord(id: 1, appName: "Browser", title: "Inbox", pid: 100),
+    WindowRecord(id: 2, appName: "Editor", title: "Notes.swift", pid: 200),
+    WindowRecord(id: 3, appName: "Terminal", title: "zsh", pid: 300),
+]
+let sortedMRU = WindowFilter.sortByMRU(mruWindows, recentPIDs: [300, 100])
+precondition(sortedMRU.map(\.pid) == [300, 100, 200], "sortByMRU places current app #1 and last switched app #2")
+
 // Test SwitcherPreferences defaults & mutability
 let suiteName = "SnapTabTests.\(UUID().uuidString)"
 let defaults = UserDefaults(suiteName: suiteName)!

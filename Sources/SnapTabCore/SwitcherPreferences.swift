@@ -51,6 +51,33 @@ public enum WindowFilter {
             return windows.filter { $0.pid == targetPID }
         }
     }
+
+    /// Reorders windows so applications appear in Most Recently Used (MRU) order
+    /// based on `recentPIDs` (index 0 = current app, index 1 = last switched app, etc.),
+    /// preserving original relative order for windows of the same app or unseen apps.
+    public static func sortByMRU(
+        _ windows: [WindowRecord],
+        recentPIDs: [pid_t]
+    ) -> [WindowRecord] {
+        guard !windows.isEmpty, !recentPIDs.isEmpty else { return windows }
+
+        var rankByPID: [pid_t: Int] = [:]
+        rankByPID.reserveCapacity(recentPIDs.count)
+        for (index, pid) in recentPIDs.enumerated() where rankByPID[pid] == nil {
+            rankByPID[pid] = index
+        }
+
+        let indexed = windows.enumerated().map { ($0.offset, $0.element) }
+        let sorted = indexed.sorted { lhs, rhs in
+            let lhsRank = rankByPID[lhs.1.pid] ?? Int.max
+            let rhsRank = rankByPID[rhs.1.pid] ?? Int.max
+            if lhsRank != rhsRank {
+                return lhsRank < rhsRank
+            }
+            return lhs.0 < rhs.0
+        }
+        return sorted.map(\.1)
+    }
 }
 
 public final class SwitcherPreferences: @unchecked Sendable {

@@ -15,11 +15,7 @@ public struct WindowActivator: Sendable {
             app.unhide()
         }
 
-        if #available(macOS 14.0, *) {
-            app.activate()
-        } else {
-            app.activate(options: [.activateIgnoringOtherApps])
-        }
+        app.activate(options: [.activateIgnoringOtherApps])
 
         raiseWindowViaAccessibility(record)
     }

@@ -9,6 +9,8 @@ public final class SwitcherController: HotkeyMonitorDelegate {
     private let panel: SwitcherPanel
 
     private var cycle = WindowCycle(windows: [])
+    private var recentPIDs: [pid_t] = []
+    private var workspaceObserver: NSObjectProtocol?
     public private(set) var isSwitcherVisible: Bool = false
     public private(set) var activeModifier: SwitcherModifier?
 
@@ -23,6 +25,24 @@ public final class SwitcherController: HotkeyMonitorDelegate {
         self.activator = activator
         self.panel = panel
 
+        if let frontPID = NSWorkspace.shared.frontmostApplication?.processIdentifier {
+            self.recentPIDs = [frontPID]
+        }
+
+        self.workspaceObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] notification in
+            guard let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
+                  app.activationPolicy == .regular
+            else { return }
+            let pid = app.processIdentifier
+            Task { @MainActor [weak self] in
+                self?.recordActivation(pid: pid)
+            }
+        }
+
         self.panel.onSelectIndex = { [weak self] index in
             guard let self else { return }
             self.cycle.select(index: index)
@@ -36,16 +56,26 @@ public final class SwitcherController: HotkeyMonitorDelegate {
         }
     }
 
+    private func recordActivation(pid: pid_t) {
+        if recentPIDs.first == pid { return }
+        recentPIDs.removeAll { $0 == pid }
+        recentPIDs.insert(pid, at: 0)
+    }
+
     public func hotkeyDidTriggerTab(modifier: SwitcherModifier, reverse: Bool) {
         if !isSwitcherVisible {
             let allWindows = enumerator.fetchWindows()
             let scope = preferences.scope(for: modifier)
             let activeApp = NSWorkspace.shared.frontmostApplication
-            let windows = WindowFilter.filter(
+            if let activePID = activeApp?.processIdentifier {
+                recordActivation(pid: activePID)
+            }
+            let filtered = WindowFilter.filter(
                 allWindows,
                 scope: scope,
                 activePID: activeApp?.processIdentifier
             )
+            let windows = WindowFilter.sortByMRU(filtered, recentPIDs: recentPIDs)
             guard !windows.isEmpty else { return }
 
             cycle = WindowCycle(windows: windows)
@@ -59,12 +89,7 @@ public final class SwitcherController: HotkeyMonitorDelegate {
 
             activeModifier = modifier
             isSwitcherVisible = true
-            let header = Self.headerTitle(
-                modifier: modifier,
-                scope: scope,
-                activeAppName: activeApp?.localizedName
-            )
-            panel.update(cycle: cycle, headerTitle: header)
+            panel.update(cycle: cycle, headerTitle: AppDelegate.appName)
             panel.orderFrontRegardless()
         } else {
             if reverse {
@@ -109,6 +134,7 @@ public final class SwitcherController: HotkeyMonitorDelegate {
         let selected = cycle.selected
         dismiss()
         if let selected {
+            recordActivation(pid: selected.pid)
             activator.activate(selected)
         }
     }
@@ -121,24 +147,5 @@ public final class SwitcherController: HotkeyMonitorDelegate {
         isSwitcherVisible = false
         activeModifier = nil
         panel.orderOut(nil)
-    }
-
-    private static func headerTitle(
-        modifier: SwitcherModifier,
-        scope: SwitcherScope,
-        activeAppName: String?
-    ) -> String {
-        let shortcut = modifier == .command ? "⌘ Tab" : "⌥ Tab"
-        switch scope {
-        case .appMainWindows:
-            return "\(shortcut)  ·  Apps"
-        case .activeAppWindows:
-            if let name = activeAppName, !name.isEmpty {
-                return "\(shortcut)  ·  \(name)"
-            }
-            return "\(shortcut)  ·  Active App"
-        case .allWindows:
-            return "\(shortcut)  ·  All Windows"
-        }
     }
 }

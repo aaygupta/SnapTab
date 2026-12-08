@@ -262,7 +262,11 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func showAbout() {
         let alert = NSAlert()
         alert.messageText = "\(Self.appName) \(Self.appVersion)"
-        alert.informativeText = "Minimal, text-only macOS window switcher.\nOpen source under the MIT License."
+        alert.informativeText = """
+        Minimal, text-only macOS window switcher.
+        Started by Ankit Gupta.
+        Open source under the MIT License.
+        """
         alert.alertStyle = .informational
         NSApp.activate(ignoringOtherApps: true)
         alert.runModal()

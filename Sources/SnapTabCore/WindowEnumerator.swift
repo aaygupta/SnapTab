@@ -6,18 +6,27 @@ import Foundation
 public struct WindowEnumerator: Sendable {
     public init() {}
 
+    private struct CandidateWindow {
+        let id: UInt32
+        let pid: pid_t
+        let appName: String
+        let cgTitle: String
+        let isOnScreen: Bool
+    }
+
     public func fetchWindows() -> [WindowRecord] {
-        let options: CGWindowListOption = [.optionOnScreenOnly, .excludeDesktopElements]
+        // Intentionally not using .optionOnScreenOnly: that flag only returns windows on the
+        // currently visible Space, which hides every other app while a full-screen app is active.
+        let options: CGWindowListOption = [.excludeDesktopElements]
         guard let rawList = CGWindowListCopyWindowInfo(options, kCGNullWindowID) as? [[String: Any]] else {
             return []
         }
 
         let currentPID = ProcessInfo.processInfo.processIdentifier
         var appCache: [pid_t: NSRunningApplication?] = [:]
-        var axTitlesCache: [pid_t: [String]] = [:]
-        var axTitleIndexByPID: [pid_t: Int] = [:]
-        var results: [WindowRecord] = []
-        results.reserveCapacity(16)
+        var candidates: [CandidateWindow] = []
+        candidates.reserveCapacity(16)
+        var onScreenCountByPID: [pid_t: Int] = [:]
 
         for info in rawList {
             guard
@@ -58,35 +67,104 @@ public struct WindowEnumerator: Sendable {
                 ?? (info[kCGWindowOwnerName as String] as? String)
                 ?? "Unknown"
 
-            var title = (info[kCGWindowName as String] as? String)?
+            let cgTitle = (info[kCGWindowName as String] as? String)?
                 .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
 
-            if title.isEmpty {
-                let axTitles: [String]
-                if let cached = axTitlesCache[pidNumber] {
-                    axTitles = cached
-                } else {
-                    let fetched = Self.fetchAXWindowTitles(for: pidNumber)
-                    axTitlesCache[pidNumber] = fetched
-                    axTitles = fetched
-                }
+            let isOnScreen = (info[kCGWindowIsOnscreen as String] as? Bool) ?? false
+            if isOnScreen {
+                onScreenCountByPID[pidNumber, default: 0] += 1
+            }
 
-                let idx = axTitleIndexByPID[pidNumber, default: 0]
+            candidates.append(
+                CandidateWindow(
+                    id: windowID,
+                    pid: pidNumber,
+                    appName: appName,
+                    cgTitle: cgTitle,
+                    isOnScreen: isOnScreen
+                )
+            )
+        }
+
+        let trusted = AXIsProcessTrusted()
+        var axTitlesCache: [pid_t: [String]] = [:]
+        var axTitleIndexByPID: [pid_t: Int] = [:]
+        var emittedTotalByPID: [pid_t: Int] = [:]
+        var emittedOffScreenByPID: [pid_t: Int] = [:]
+        var results: [WindowRecord] = []
+        results.reserveCapacity(candidates.count)
+
+        for candidate in candidates {
+            let pid = candidate.pid
+
+            let axTitles: [String]
+            if let cached = axTitlesCache[pid] {
+                axTitles = cached
+            } else if trusted {
+                let fetched = Self.fetchAXWindowTitles(for: pid)
+                axTitlesCache[pid] = fetched
+                axTitles = fetched
+            } else {
+                axTitles = []
+            }
+
+            // Filter out hidden/off-screen or extra helper windows that CGWindowListCopyWindowInfo
+            // returns (e.g. Finder desktop/dialog backing windows).
+            if candidate.isOnScreen {
+                if trusted && !axTitles.isEmpty && emittedTotalByPID[pid, default: 0] >= axTitles.count {
+                    continue
+                }
+            } else {
+                let onScreenCount = onScreenCountByPID[pid, default: 0]
+                let emittedOffScreen = emittedOffScreenByPID[pid, default: 0]
+                if onScreenCount > 0 {
+                    // App is on the current Space: only include off-screen windows if AX confirms
+                    // there are additional real windows beyond the on-screen ones.
+                    let allowedOffScreen = trusted ? max(0, axTitles.count - onScreenCount) : 0
+                    guard emittedOffScreen < allowedOffScreen else {
+                        continue
+                    }
+                } else {
+                    // App is on another Space (e.g., when user is in a full-screen app):
+                    // macOS Accessibility often returns 0 windows for apps on inactive Spaces,
+                    // so always allow at least 1 window per app on another Space.
+                    let allowedOffScreen = trusted ? max(1, axTitles.count) : 1
+                    guard emittedOffScreen < allowedOffScreen else {
+                        continue
+                    }
+                }
+                emittedOffScreenByPID[pid, default: 0] += 1
+            }
+
+            var title = candidate.cgTitle
+            if title.isEmpty {
+                let idx = axTitleIndexByPID[pid, default: 0]
                 if idx < axTitles.count {
                     title = axTitles[idx]
-                    axTitleIndexByPID[pidNumber] = idx + 1
+                    axTitleIndexByPID[pid] = idx + 1
                 }
             }
 
+            emittedTotalByPID[pid, default: 0] += 1
             results.append(
                 WindowRecord(
-                    id: windowID,
-                    appName: appName,
+                    id: candidate.id,
+                    appName: candidate.appName,
                     title: title,
-                    pid: pidNumber,
+                    pid: pid,
                     isMinimized: false
                 )
             )
+        }
+
+        // Ensure the frontmost application's windows always come first so Cmd+Tab
+        // consistently highlights the next app (index 1) even from a full-screen Space.
+        if let frontmostPID = NSWorkspace.shared.frontmostApplication?.processIdentifier {
+            let frontWindows = results.filter { $0.pid == frontmostPID }
+            if !frontWindows.isEmpty {
+                let otherWindows = results.filter { $0.pid != frontmostPID }
+                return frontWindows + otherWindows
+            }
         }
 
         return results
@@ -104,15 +182,40 @@ public struct WindowEnumerator: Sendable {
         var titles: [String] = []
         titles.reserveCapacity(axWindows.count)
         for window in axWindows {
-            var titleRef: CFTypeRef?
-            if AXUIElementCopyAttributeValue(window, kAXTitleAttribute as CFString, &titleRef) == .success,
-               let title = titleRef as? String
+            var subroleRef: CFTypeRef?
+            guard AXUIElementCopyAttributeValue(window, kAXSubroleAttribute as CFString, &subroleRef) == .success,
+                  let subrole = subroleRef as? String,
+                  subrole == kAXStandardWindowSubrole
+            else {
+                continue
+            }
+
+            var sizeRef: CFTypeRef?
+            if AXUIElementCopyAttributeValue(window, kAXSizeAttribute as CFString, &sizeRef) == .success,
+               let axValue = sizeRef,
+               CFGetTypeID(axValue) == AXValueGetTypeID()
             {
-                let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
-                if !trimmed.isEmpty {
-                    titles.append(trimmed)
+                var size = CGSize.zero
+                if AXValueGetValue(axValue as! AXValue, .cgSize, &size),
+                   (size.width < 100 || size.height < 100)
+                {
+                    continue
                 }
             }
+
+            var titleRef: CFTypeRef?
+            let title: String
+            if AXUIElementCopyAttributeValue(window, kAXTitleAttribute as CFString, &titleRef) == .success,
+               let rawTitle = titleRef as? String
+            {
+                title = rawTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+            } else {
+                title = ""
+            }
+            if title.isEmpty {
+                continue
+            }
+            titles.append(title)
         }
         return titles
     }

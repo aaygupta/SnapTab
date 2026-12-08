@@ -167,26 +167,14 @@ final class SettingsWindowController: NSWindowController {
     }
 
     private func makeHeaderRow() -> NSView {
-        // App badge
-        let badge = NSView()
-        badge.wantsLayer = true
-        badge.layer?.cornerRadius = 10
-        badge.layer?.backgroundColor = NSColor.controlAccentColor.withAlphaComponent(0.14).cgColor
-        badge.translatesAutoresizingMaskIntoConstraints = false
+        // App icon
+        let iconView = NSImageView()
+        iconView.image = NSApp.applicationIconImage
+        iconView.imageScaling = .scaleProportionallyUpOrDown
+        iconView.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
-            badge.widthAnchor.constraint(equalToConstant: 38),
-            badge.heightAnchor.constraint(equalToConstant: 38),
-        ])
-
-        let symbolLabel = NSTextField(labelWithString: "⇥")
-        symbolLabel.font = .systemFont(ofSize: 20, weight: .semibold)
-        symbolLabel.textColor = .controlAccentColor
-        symbolLabel.alignment = .center
-        symbolLabel.translatesAutoresizingMaskIntoConstraints = false
-        badge.addSubview(symbolLabel)
-        NSLayoutConstraint.activate([
-            symbolLabel.centerXAnchor.constraint(equalTo: badge.centerXAnchor),
-            symbolLabel.centerYAnchor.constraint(equalTo: badge.centerYAnchor),
+            iconView.widthAnchor.constraint(equalToConstant: 44),
+            iconView.heightAnchor.constraint(equalToConstant: 44),
         ])
 
         let titleLabel = NSTextField(labelWithString: AppDelegate.appName)
@@ -244,7 +232,7 @@ final class SettingsWindowController: NSWindowController {
         let spacer = NSView()
         spacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
 
-        let row = NSStackView(views: [badge, titleStack, spacer, rightStack])
+        let row = NSStackView(views: [iconView, titleStack, spacer, rightStack])
         row.orientation = .horizontal
         row.alignment = .centerY
         row.spacing = 12

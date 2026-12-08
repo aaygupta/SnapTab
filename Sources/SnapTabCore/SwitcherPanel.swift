@@ -12,8 +12,6 @@ public final class SwitcherPanel: NSPanel {
     private let topDivider = NSBox()
     private let scrollView = NSScrollView()
     private let stackView = NSStackView()
-    private let bottomDivider = NSBox()
-    private let footerLabel = NSTextField(labelWithString: "Tab / ⇧Tab cycle  ·  1–9 jump  ·  Esc cancel")
 
     private var rowViews: [SwitcherRowView] = []
 
@@ -22,7 +20,7 @@ public final class SwitcherPanel: NSPanel {
     private let rowSpacing: CGFloat = 3
     private let maxVisibleRows: Int = 11
     private let headerHeight: CGFloat = 36
-    private let footerHeight: CGFloat = 28
+    private let bottomPadding: CGFloat = 10
 
     public init() {
         super.init(
@@ -58,8 +56,8 @@ public final class SwitcherPanel: NSPanel {
         visualEffectView.maskImage = Self.makeRoundedMaskImage(cornerRadius: 16)
         visualEffectView.translatesAutoresizingMaskIntoConstraints = false
 
-        headerTitleLabel.font = .systemFont(ofSize: 11, weight: .semibold)
-        headerTitleLabel.textColor = .secondaryLabelColor
+        headerTitleLabel.font = .systemFont(ofSize: 12, weight: .semibold)
+        headerTitleLabel.textColor = .labelColor
         headerTitleLabel.translatesAutoresizingMaskIntoConstraints = false
 
         headerCountLabel.font = .monospacedDigitSystemFont(ofSize: 11, weight: .regular)
@@ -89,25 +87,17 @@ public final class SwitcherPanel: NSPanel {
 
         scrollView.documentView = documentView
         scrollView.drawsBackground = false
-        scrollView.hasVerticalScroller = true
+        scrollView.hasVerticalScroller = false
+        scrollView.hasHorizontalScroller = false
         scrollView.autohidesScrollers = true
+        scrollView.scrollerStyle = .overlay
         scrollView.borderType = .noBorder
         scrollView.translatesAutoresizingMaskIntoConstraints = false
-
-        bottomDivider.boxType = .separator
-        bottomDivider.translatesAutoresizingMaskIntoConstraints = false
-
-        footerLabel.font = .systemFont(ofSize: 11, weight: .regular)
-        footerLabel.textColor = .tertiaryLabelColor
-        footerLabel.alignment = .center
-        footerLabel.translatesAutoresizingMaskIntoConstraints = false
 
         visualEffectView.addSubview(headerTitleLabel)
         visualEffectView.addSubview(headerCountLabel)
         visualEffectView.addSubview(topDivider)
         visualEffectView.addSubview(scrollView)
-        visualEffectView.addSubview(bottomDivider)
-        visualEffectView.addSubview(footerLabel)
 
         NSLayoutConstraint.activate([
             headerTitleLabel.leadingAnchor.constraint(equalTo: visualEffectView.leadingAnchor, constant: 14),
@@ -123,21 +113,13 @@ public final class SwitcherPanel: NSPanel {
             scrollView.topAnchor.constraint(equalTo: topDivider.bottomAnchor, constant: 8),
             scrollView.leadingAnchor.constraint(equalTo: visualEffectView.leadingAnchor, constant: 10),
             scrollView.trailingAnchor.constraint(equalTo: visualEffectView.trailingAnchor, constant: -10),
-            scrollView.bottomAnchor.constraint(equalTo: bottomDivider.topAnchor, constant: -8),
-
-            bottomDivider.leadingAnchor.constraint(equalTo: visualEffectView.leadingAnchor, constant: 10),
-            bottomDivider.trailingAnchor.constraint(equalTo: visualEffectView.trailingAnchor, constant: -10),
-            bottomDivider.bottomAnchor.constraint(equalTo: visualEffectView.bottomAnchor, constant: -footerHeight),
-
-            footerLabel.leadingAnchor.constraint(equalTo: visualEffectView.leadingAnchor, constant: 12),
-            footerLabel.trailingAnchor.constraint(equalTo: visualEffectView.trailingAnchor, constant: -12),
-            footerLabel.centerYAnchor.constraint(equalTo: visualEffectView.bottomAnchor, constant: -(footerHeight / 2)),
+            scrollView.bottomAnchor.constraint(equalTo: visualEffectView.bottomAnchor, constant: -bottomPadding),
         ])
 
         contentView = visualEffectView
     }
 
-    public func update(cycle: WindowCycle, headerTitle: String) {
+    public func update(cycle: WindowCycle, headerTitle: String = "SnapTab") {
         headerTitleLabel.stringValue = headerTitle
         let count = cycle.windows.count
         headerCountLabel.stringValue = count == 1 ? "1 window" : "\(count) windows"
@@ -148,10 +130,22 @@ public final class SwitcherPanel: NSPanel {
         }
         rowViews.removeAll(keepingCapacity: true)
 
+        var iconCache: [pid_t: NSImage] = [:]
         for (index, record) in cycle.windows.enumerated() {
+            let appIcon: NSImage?
+            if let cached = iconCache[record.pid] {
+                appIcon = cached
+            } else if let fetched = NSRunningApplication(processIdentifier: record.pid)?.icon {
+                iconCache[record.pid] = fetched
+                appIcon = fetched
+            } else {
+                appIcon = nil
+            }
+
             let row = SwitcherRowView(
                 index: index,
                 record: record,
+                appIcon: appIcon,
                 isSelected: index == cycle.selectedIndex,
                 width: panelWidth - 20,
                 height: rowHeight,
@@ -168,7 +162,7 @@ public final class SwitcherPanel: NSPanel {
 
         let visibleCount = max(1, min(cycle.windows.count, maxVisibleRows))
         let rowsHeight = CGFloat(visibleCount) * rowHeight + CGFloat(max(0, visibleCount - 1)) * rowSpacing
-        let totalHeight = headerHeight + 8 + rowsHeight + 8 + footerHeight
+        let totalHeight = headerHeight + 8 + rowsHeight + bottomPadding
 
         let targetScreen = screenForMouse() ?? NSScreen.main ?? NSScreen.screens.first
         let screenFrame = targetScreen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1280, height: 800)
@@ -229,6 +223,7 @@ private final class SwitcherRowView: NSView {
     private let hasShortcutNumber: Bool
     private let indexBadge = NSView()
     private let indexLabel = NSTextField(labelWithString: "")
+    private let iconView = NSImageView()
     private let appLabel = NSTextField(labelWithString: "")
     private let titleLabel = NSTextField(labelWithString: "")
     private var isSelectedState: Bool
@@ -237,6 +232,7 @@ private final class SwitcherRowView: NSView {
     init(
         index: Int,
         record: WindowRecord,
+        appIcon: NSImage?,
         isSelected: Bool,
         width: CGFloat,
         height: CGFloat,
@@ -263,6 +259,10 @@ private final class SwitcherRowView: NSView {
         indexLabel.translatesAutoresizingMaskIntoConstraints = false
         indexBadge.addSubview(indexLabel)
 
+        iconView.image = appIcon
+        iconView.imageScaling = .scaleProportionallyUpOrDown
+        iconView.translatesAutoresizingMaskIntoConstraints = false
+
         appLabel.stringValue = record.appName
         appLabel.font = .systemFont(ofSize: 13, weight: .semibold)
         appLabel.lineBreakMode = .byTruncatingTail
@@ -278,6 +278,7 @@ private final class SwitcherRowView: NSView {
         titleLabel.translatesAutoresizingMaskIntoConstraints = false
 
         addSubview(indexBadge)
+        addSubview(iconView)
         addSubview(appLabel)
         addSubview(titleLabel)
 
@@ -293,7 +294,12 @@ private final class SwitcherRowView: NSView {
             indexLabel.centerXAnchor.constraint(equalTo: indexBadge.centerXAnchor),
             indexLabel.centerYAnchor.constraint(equalTo: indexBadge.centerYAnchor),
 
-            appLabel.leadingAnchor.constraint(equalTo: indexBadge.trailingAnchor, constant: 10),
+            iconView.leadingAnchor.constraint(equalTo: indexBadge.trailingAnchor, constant: 8),
+            iconView.centerYAnchor.constraint(equalTo: centerYAnchor),
+            iconView.widthAnchor.constraint(equalToConstant: 20),
+            iconView.heightAnchor.constraint(equalToConstant: 20),
+
+            appLabel.leadingAnchor.constraint(equalTo: iconView.trailingAnchor, constant: 8),
             appLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
             appLabel.widthAnchor.constraint(lessThanOrEqualToConstant: 190),
 
