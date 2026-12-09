@@ -231,11 +231,10 @@
 
     /* Install */
     .install-box {
-      background: var(--surface);
-      border: 1px solid var(--surface-border);
-      border-radius: 14px;
-      padding: 20px;
-      margin-bottom: 48px;
+      width: 100%;
+      max-width: 540px;
+      text-align: left;
+      margin: 0 auto 30px;
     }
 
     .install-box h2 {
@@ -244,15 +243,44 @@
       margin-bottom: 10px;
     }
 
-    pre {
+    .code-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
       background: var(--code-bg);
       border-radius: 9px;
-      padding: 12px 14px;
+      padding: 8px 10px 8px 14px;
+    }
+
+    pre {
+      flex: 1;
+      margin: 0;
       overflow-x: auto;
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, monospace;
       font-size: 0.84rem;
       line-height: 1.6;
     }
+
+    .copy-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 7px;
+      border: 1px solid var(--surface-border);
+      background: var(--surface);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.78rem;
+      font-weight: 500;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 0.15s ease, transform 0.1s ease;
+    }
+
+    .copy-btn:hover { background: var(--code-bg); }
+    .copy-btn:active { transform: scale(0.97); }
+    .copy-btn svg { width: 14px; height: 14px; }
 
     footer {
       text-align: center;
@@ -298,6 +326,20 @@
       </div>
       <p class="meta">macOS 13.0+ &middot; Open Source (MIT)</p>
 
+      <section class="install-box">
+        <h2>Install with Homebrew</h2>
+        <div class="code-row">
+          <pre><code id="brew-cmd">brew install --cask aaygupta/snaptab/snaptab</code></pre>
+          <button class="copy-btn" type="button" id="copy-brew-btn" aria-label="Copy Homebrew command">
+            <svg id="copy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+            </svg>
+            <span id="copy-label">Copy</span>
+          </button>
+        </div>
+      </section>
+
       <div class="hud" aria-label="SnapTab switcher preview">
         <div class="hud-header">
           <span class="hud-title">SnapTab</span>
@@ -306,7 +348,7 @@
         <div class="hud-list">
           <div class="hud-row">
             <span class="keycap">1</span>
-            <span class="hud-app">Cursor</span>
+            <span class="hud-app">Xcode</span>
             <span class="hud-win">— SwitcherPanel.swift</span>
           </div>
           <div class="hud-row selected">
@@ -342,11 +384,6 @@
       </div>
     </section>
 
-    <section class="install-box">
-      <h2>Install with Homebrew</h2>
-      <pre><code>brew install --cask aaygupta/snaptab/snaptab</code></pre>
-    </section>
-
     <footer>
       Started by Ankit Gupta &middot;
       <a href="https://buymeacoffee.com/aaygupta" target="_blank" rel="noopener">Buy Me a Coffee</a> &middot;
@@ -354,5 +391,25 @@
       <a href="https://github.com/aaygupta/SnapTab/blob/main/LICENSE">MIT License</a>
     </footer>
   </main>
+  <script>
+    const copyBtn = document.getElementById("copy-brew-btn");
+    const brewCmd = document.getElementById("brew-cmd");
+    const copyLabel = document.getElementById("copy-label");
+    const copyIcon = document.getElementById("copy-icon");
+    const clipboardPaths = '<rect x="9" y="9" width="13" height="13" rx="2" ry="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />';
+    const checkPaths = '<polyline points="20 6 9 17 4 12" />';
+
+    copyBtn.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(brewCmd.textContent.trim());
+        copyLabel.textContent = "Copied";
+        copyIcon.innerHTML = checkPaths;
+        setTimeout(() => {
+          copyLabel.textContent = "Copy";
+          copyIcon.innerHTML = clipboardPaths;
+        }, 1800);
+      } catch (_) {}
+    });
+  </script>
 </body>
 </html>
