@@ -22,6 +22,7 @@ final class SettingsWindowController: NSWindowController {
     private let altTabScopePopup = NSPopUpButton(frame: .zero, pullsDown: false)
 
     private let showMenuBarIconSwitch = NSSwitch()
+    private let mouseSupportSwitch = NSSwitch()
     private let launchAtLoginSwitch = NSSwitch()
 
     init(
@@ -117,12 +118,21 @@ final class SettingsWindowController: NSWindowController {
         showMenuBarIconSwitch.target = self
         showMenuBarIconSwitch.action = #selector(showMenuBarIconToggled)
 
+        mouseSupportSwitch.controlSize = .small
+        mouseSupportSwitch.target = self
+        mouseSupportSwitch.action = #selector(mouseSupportToggled)
+
         var generalRows: [NSView] = [
             makeToggleRow(
                 title: "Show icon in menu bar",
                 subtitle: "When hidden, open \(AppDelegate.appName) from Applications or Spotlight to access Settings.",
                 toggle: showMenuBarIconSwitch
-            )
+            ),
+            makeToggleRow(
+                title: "Enable mouse support",
+                subtitle: "Allow hovering and clicking items in the switcher popup.",
+                toggle: mouseSupportSwitch
+            ),
         ]
 
         if Bundle.main.bundlePath.hasSuffix(".app") {
@@ -428,6 +438,7 @@ final class SettingsWindowController: NSWindowController {
         selectScope(preferences.altTabScope, in: altTabScopePopup)
 
         showMenuBarIconSwitch.state = preferences.showMenuBarIcon ? .on : .off
+        mouseSupportSwitch.state = preferences.isMouseSupportEnabled ? .on : .off
 
         if Bundle.main.bundlePath.hasSuffix(".app") {
             launchAtLoginSwitch.state = (SMAppService.mainApp.status == .enabled) ? .on : .off
@@ -473,6 +484,11 @@ final class SettingsWindowController: NSWindowController {
 
     @objc private func showMenuBarIconToggled() {
         preferences.showMenuBarIcon = (showMenuBarIconSwitch.state == .on)
+        onPreferencesChanged()
+    }
+
+    @objc private func mouseSupportToggled() {
+        preferences.isMouseSupportEnabled = (mouseSupportSwitch.state == .on)
         onPreferencesChanged()
     }
 

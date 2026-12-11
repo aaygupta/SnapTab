@@ -44,13 +44,13 @@ public final class SwitcherController: HotkeyMonitorDelegate {
         }
 
         self.panel.onSelectIndex = { [weak self] index in
-            guard let self else { return }
+            guard let self, self.preferences.isMouseSupportEnabled else { return }
             self.cycle.select(index: index)
             self.commitSelection()
         }
 
         self.panel.onHoverIndex = { [weak self] index in
-            guard let self, self.isSwitcherVisible else { return }
+            guard let self, self.isSwitcherVisible, self.preferences.isMouseSupportEnabled else { return }
             self.cycle.select(index: index)
             self.panel.updateSelection(selectedIndex: self.cycle.selectedIndex)
         }
@@ -89,6 +89,7 @@ public final class SwitcherController: HotkeyMonitorDelegate {
 
             activeModifier = modifier
             isSwitcherVisible = true
+            panel.ignoresMouseEvents = !preferences.isMouseSupportEnabled
             panel.update(cycle: cycle, headerTitle: AppDelegate.appName)
             panel.orderFrontRegardless()
         } else {

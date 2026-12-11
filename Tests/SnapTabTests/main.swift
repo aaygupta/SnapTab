@@ -68,6 +68,11 @@ prefs.showMenuBarIcon = false
 precondition(!prefs.showMenuBarIcon, "hiding menu bar icon updates preference")
 prefs.showMenuBarIcon = true
 precondition(prefs.showMenuBarIcon, "showing menu bar icon updates preference")
+precondition(!prefs.isMouseSupportEnabled, "mouse support is disabled by default")
+prefs.isMouseSupportEnabled = true
+precondition(prefs.isMouseSupportEnabled, "enabling mouse support updates preference")
+prefs.isMouseSupportEnabled = false
+precondition(!prefs.isMouseSupportEnabled, "disabling mouse support updates preference")
 defaults.removePersistentDomain(forName: suiteName)
 
 print("PASS: all SnapTabCore tests passed")

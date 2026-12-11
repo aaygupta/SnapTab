@@ -89,6 +89,7 @@ public final class SwitcherPreferences: @unchecked Sendable {
         static let cmdTabScope = "SnapTab.cmdTabScope"
         static let altTabScope = "SnapTab.altTabScope"
         static let showMenuBarIcon = "SnapTab.showMenuBarIcon"
+        static let mouseSupportEnabled = "SnapTab.mouseSupportEnabled"
     }
 
     public init(defaults: UserDefaults = .standard) {
@@ -99,12 +100,18 @@ public final class SwitcherPreferences: @unchecked Sendable {
             Keys.cmdTabScope: SwitcherScope.appMainWindows.rawValue,
             Keys.altTabScope: SwitcherScope.activeAppWindows.rawValue,
             Keys.showMenuBarIcon: true,
+            Keys.mouseSupportEnabled: false,
         ])
     }
 
     public var showMenuBarIcon: Bool {
         get { defaults.bool(forKey: Keys.showMenuBarIcon) }
         set { defaults.set(newValue, forKey: Keys.showMenuBarIcon) }
+    }
+
+    public var isMouseSupportEnabled: Bool {
+        get { defaults.bool(forKey: Keys.mouseSupportEnabled) }
+        set { defaults.set(newValue, forKey: Keys.mouseSupportEnabled) }
     }
 
     public var isCmdTabEnabled: Bool {
