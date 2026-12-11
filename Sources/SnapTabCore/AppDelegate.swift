@@ -5,7 +5,7 @@ import ServiceManagement
 @MainActor
 public final class AppDelegate: NSObject, NSApplicationDelegate {
     public static let appName = "SnapTab"
-    public static let appVersion = "1.0.0"
+    public static let appVersion = "1.0.1"
 
     private let preferences = SwitcherPreferences()
     private lazy var controller = SwitcherController(preferences: preferences)

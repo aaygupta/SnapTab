@@ -40,7 +40,7 @@ To upgrade later, run `brew upgrade --cask snaptab`. To remove SnapTab, run `bre
 
 ### DMG
 
-Download `SnapTab.dmg` from [Releases](https://github.com/aaygupta/SnapTab/releases), open it, and drag **SnapTab** into **Applications**.
+Download `SnapTab.dmg` from [Releases](https://github.com/aaygupta/SnapTab/releases) (latest: **v1.0.1**), open it, and drag **SnapTab** into **Applications**.
 
 ## Build from Source
 
